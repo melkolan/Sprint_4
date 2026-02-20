@@ -11,7 +11,13 @@ public abstract class BaseTest {
 
     @Before
     public void setUp() {
-        driver = DriverFactory.createChrome();
+        String browserProp = System.getProperty("browser", "CHROME").toUpperCase();
+        DriverFactory.Browser browser = DriverFactory.Browser.valueOf(browserProp);
+
+        driver = DriverFactory.create(browser);
+
+        // можно раскрыть окно, чтобы меньше ловить перехват кликов
+        driver.manage().window().maximize();
     }
 
     @After

@@ -25,12 +25,9 @@ public class OrderPage {
 
     // ===== ШАГ 2: "Про аренду" =====
     private final By dateInput = By.xpath(".//input[@placeholder='* Когда привезти самокат']");
-
-    // контейнер календаря react-datepicker (когда открыт)
     private final By datePicker = By.cssSelector(".react-datepicker");
 
     private final By dropdownControl = By.xpath(".//div[contains(@class,'Dropdown-control')]");
-
     private By rentalOption(String exactText) {
         return By.xpath(".//div[contains(@class,'Dropdown-menu')]//div[text()='" + exactText + "']");
     }
@@ -42,11 +39,11 @@ public class OrderPage {
     private final By orderButton = By.xpath(".//div[contains(@class,'Order_Buttons')]//button[text()='Заказать']");
 
     // ===== Модалка подтверждения =====
-    private final By confirmModal = By.xpath(".//div[contains(@class,'Order_Modal')]");
+    private final By confirmHeader = By.xpath(".//div[contains(@class,'Order_ModalHeader')][contains(.,'Хотите оформить заказ')]");
     private final By confirmYesButton = By.xpath(".//div[contains(@class,'Order_Modal')]//button[text()='Да']");
 
     // ===== Успешное окно =====
-    private final By successModalHeader = By.xpath(".//div[contains(@class,'Order_ModalHeader')]");
+    private final By successHeader = By.xpath(".//div[contains(@class,'Order_ModalHeader')][contains(.,'Заказ оформлен')]");
 
     public void fillStep1(String firstName, String lastName, String address, String metroQuery, String phone) {
         wait.until(ExpectedConditions.visibilityOfElementLocated(firstNameInput)).sendKeys(firstName);
@@ -60,71 +57,73 @@ public class OrderPage {
 
         driver.findElement(phoneInput).sendKeys(phone);
 
-        driver.findElement(nextButton).click();
+        safeClick(wait.until(ExpectedConditions.elementToBeClickable(nextButton)));
+
+        // Ждём открытия второго шага
         wait.until(ExpectedConditions.visibilityOfElementLocated(dateInput));
     }
 
-    public void fillStep2(String date, String rentalPeriodText, boolean black, boolean grey, String comment) {
-        // 1) Вводим дату
+    public void fillStep2AndConfirm(String date, String rentalPeriodText, boolean black, boolean grey, String comment) {
+        // 1) дата
         WebElement dateEl = wait.until(ExpectedConditions.visibilityOfElementLocated(dateInput));
         dateEl.click();
         dateEl.sendKeys(Keys.chord(Keys.CONTROL, "a"));
         dateEl.sendKeys(date);
 
-        // 2) Закрываем datepicker, чтобы он не перекрывал dropdown
-        closeDatePicker();
+        // 2) закрыть календарь, чтобы не перекрывал dropdown
+        closeDatePickerIfOpen();
 
-        // 3) Срок аренды (клик “без перехвата”)
+        // 3) срок аренды
         WebElement dropdown = wait.until(ExpectedConditions.elementToBeClickable(dropdownControl));
         safeClick(dropdown);
 
         WebElement option = wait.until(ExpectedConditions.elementToBeClickable(rentalOption(rentalPeriodText)));
         safeClick(option);
 
-        // 4) Цвет
+        // 4) цвет
         if (black) safeClick(wait.until(ExpectedConditions.elementToBeClickable(colorBlackCheckbox)));
         if (grey) safeClick(wait.until(ExpectedConditions.elementToBeClickable(colorGreyCheckbox)));
 
-        // 5) Комментарий
+        // 5) комментарий
         wait.until(ExpectedConditions.visibilityOfElementLocated(commentInput)).sendKeys(comment);
 
-        // 6) Заказать -> Да
+        // 6) заказать
         safeClick(wait.until(ExpectedConditions.elementToBeClickable(orderButton)));
 
-        wait.until(ExpectedConditions.visibilityOfElementLocated(confirmModal));
+        // 7) подтверждение "Да"
+        wait.until(ExpectedConditions.visibilityOfElementLocated(confirmHeader));
         safeClick(wait.until(ExpectedConditions.elementToBeClickable(confirmYesButton)));
+
+        // 8) дальше: либо успех появится, либо подтвердительная модалка останется (это уже сигнал проблемы/бага)
+        wait.until(d -> !d.findElements(successHeader).isEmpty() || !d.findElements(confirmHeader).isEmpty());
+    }
+
+    public boolean isSuccessShown() {
+        return !driver.findElements(successHeader).isEmpty();
     }
 
     public String getSuccessHeaderText() {
-        return wait.until(ExpectedConditions.visibilityOfElementLocated(successModalHeader)).getText();
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(successHeader)).getText();
     }
 
-    /**
-     * Закрывает календарь react-datepicker, если он открыт.
-     * Делает ESC + клик по body и ждёт исчезновения .react-datepicker.
-     */
-    private void closeDatePicker() {
-        // Если календарь не открылся — ничего не делаем
+    public String getConfirmHeaderTextIfPresent() {
+        if (driver.findElements(confirmHeader).isEmpty()) return "";
+        return driver.findElement(confirmHeader).getText();
+    }
+
+    private void closeDatePickerIfOpen() {
+        // иногда календарь не показывается — тогда ок
         if (driver.findElements(datePicker).isEmpty()) {
             return;
         }
-
-        // ESC часто закрывает календарь
+        // ESC закрывает datepicker
         driver.findElement(dateInput).sendKeys(Keys.ESCAPE);
-
-        // На всякий случай клик “в пустое место” через JS
+        // клик в пустое место на всякий случай
         ((JavascriptExecutor) driver).executeScript("document.body.click();");
-
-        // Ждём, что календарь исчезнет (или хотя бы перестанет быть видимым)
+        // ждём исчезновения
         wait.until(ExpectedConditions.invisibilityOfElementLocated(datePicker));
     }
 
-    /**
-     * Клик с подстраховкой от ElementClickInterceptedException:
-     * 1) scrollIntoView
-     * 2) обычный click
-     * 3) если перехватили — JS click
-     */
     private void safeClick(WebElement element) {
         try {
             ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'});", element);
