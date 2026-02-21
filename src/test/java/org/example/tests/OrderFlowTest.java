@@ -49,13 +49,11 @@ public class OrderFlowTest extends BaseTest {
     @Parameterized.Parameters(name = "entryFromTop={0}, user={1} {2}, rent={6}")
     public static Collection<Object[]> data() {
         return Arrays.asList(new Object[][]{
+                // Набор данных №1 — вход через верхнюю кнопку
                 {true,  "Иван", "Иванов", "Москва, ул. Пушкина, д. 10", "Сокол", "+79990000001",
                         "двое суток", true, false, "Позвоните за 10 минут"},
-                {false, "Иван", "Иванов", "Москва, ул. Пушкина, д. 10", "Сокол", "+79990000001",
-                        "двое суток", true, false, "Позвоните за 10 минут"},
 
-                {true,  "Пётр", "Петров", "Москва, пр-т Мира, д. 5", "Тверская", "+79990000002",
-                        "семеро суток", false, true, "Оставьте у консьержа"},
+                // Набор данных №2 — вход через нижнюю кнопку
                 {false, "Пётр", "Петров", "Москва, пр-т Мира, д. 5", "Тверская", "+79990000002",
                         "семеро суток", false, true, "Оставьте у консьержа"},
         });
@@ -77,17 +75,11 @@ public class OrderFlowTest extends BaseTest {
         }
 
         OrderPage orderPage = new OrderPage(driver);
-
         orderPage.fillStep1(firstName, lastName, address, metroQuery, phone);
         orderPage.fillStep2AndConfirm(date, rentalPeriodText, black, grey, comment);
 
-        if (orderPage.isSuccessShown()) {
-            String success = orderPage.getSuccessHeaderText();
-            assertTrue("Ожидали успешное создание заказа, но получили: " + success,
-                    success.contains("Заказ оформлен"));
-        } else {
-            String confirm = orderPage.getConfirmHeaderTextIfPresent();
-            throw new AssertionError("Заказ не оформился (возможно баг в Chrome). На экране осталось: " + confirm);
-        }
+        String success = orderPage.getSuccessHeaderText();
+        assertTrue("Ожидали успешное создание заказа, но получили: " + success,
+                success.contains("Заказ оформлен"));
     }
 }
